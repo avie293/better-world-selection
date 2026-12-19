@@ -1,0 +1,39 @@
+{
+	"schemaVersion": 1,
+	"id": "better-world-selection",
+	"version": "${version}",
+	"name": "Better World Selection",
+	"description": "An overhaul of the world and server selection screens.",
+	"authors": [
+		"Avie"
+	],
+	"contact": {
+		"homepage": "https://license.avie.cc/",
+		"sources": "https://github.com/avie293/better-world-selection",
+		"issues": "https://github.com/avie293/better-world-selection/issues"
+	},
+	"license": "Avie Terms & Conditions 1.1",
+	"icon": "assets/better-world-selection/icon.png",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"cc.avie.bws.BetterWorldSelection"
+		]
+	},
+	"mixins": [
+		"better-world-selection.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.20.1",
+		"minecraft": "~26.4",
+		"java": ">=25",
+		"fabric-api": "*"
+	},
+	"custom": {
+		"modmenu": {
+			"links": {
+				"avie.discord": "https://discord.gg/57TZ8BJvd9"
+			}
+		}
+	}
+}
