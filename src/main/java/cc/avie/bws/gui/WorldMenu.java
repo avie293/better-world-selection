@@ -2,6 +2,8 @@ package cc.avie.bws.gui;
 
 import java.util.List;
 
+import com.mojang.blaze3d.Blaze3D;
+
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -43,6 +45,7 @@ public class WorldMenu {
 				new Item(summary.primaryActionMessage(), summary.primaryActionActive(), entry::joinWorld),
 				new Item(Component.translatable("selectWorld.edit"), summary.canEdit(), entry::editWorld),
 				new Item(Component.translatable("selectWorld.recreate"), summary.canRecreate(), entry::recreateWorld),
+				new Item(Component.translatable("selectWorld.edit.openFolder"), true, () -> openFolder(summary)),
 				new Item(Component.translatable("selectWorld.delete"), summary.canDelete(), entry::deleteWorld)
 		);
 
@@ -92,6 +95,10 @@ public class WorldMenu {
 		Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK));
 		item.action().run();
 		return true;
+	}
+
+	private static void openFolder(LevelSummary summary) {
+		Blaze3D.openPath(Minecraft.getInstance().getLevelSource().getLevelPath(summary.getLevelId()));
 	}
 
 	private boolean isMouseOver(double mouseX, double mouseY) {
