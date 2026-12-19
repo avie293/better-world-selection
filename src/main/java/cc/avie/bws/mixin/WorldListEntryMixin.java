@@ -107,7 +107,7 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 		}
 
 		// Worlds that can't be played keep the vanilla text, it contains the reason
-		if (!this.summary.isDisabled()) {
+		if (!this.summary.isDisabled() && !this.isBroken()) {
 			this.infoText.setMessage(this.createInfoText());
 		}
 
@@ -117,6 +117,12 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 		int leftWidth = (rowWidth - this.infoText.getWidth()) / 2 - this.getTextX() - INFO_MARGIN;
 		this.worldNameText.setMaxWidth(leftWidth);
 		this.idAndLastPlayedText.setMaxWidth(leftWidth);
+	}
+
+	// These worlds have no game mode and no version, asking for them would crash
+	@Unique
+	private boolean isBroken() {
+		return this.summary instanceof LevelSummary.CorruptedLevelSummary || this.summary instanceof LevelSummary.SymlinkLevelSummary;
 	}
 
 	@Unique
@@ -159,7 +165,8 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 		return original.call(summary) && hasWarningIcon;
 	}
 
-	@Inject(method = "extractContent", at = @At("TAIL"))
+	// Not TAIL, vanilla returns early for broken worlds
+	@Inject(method = "extractContent", at = @At("RETURN"))
 	private void drawMenuButton(GuiGraphicsExtractor graphics, boolean hovered, CallbackInfo ci) {
 		// The world upload to Realms uses the same list, but has no menu
 		if (!(this.list.getScreen() instanceof WorldMenuHolder)) {
