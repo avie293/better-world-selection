@@ -5,6 +5,7 @@ import java.time.ZoneId;
 import java.time.ZonedDateTime;
 
 import cc.avie.bws.BetterWorldSelection;
+import cc.avie.bws.gui.WorldMenuHolder;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -39,7 +40,7 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 	@Unique
 	private static final int LINE_GAP = 4;
 
-	// Space between the info text and the menu button
+	// Space between the texts on the left and the info text
 	@Unique
 	private static final int INFO_MARGIN = 10;
 
@@ -107,8 +108,8 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 
 		// Keep the texts on the left from running into the info text
 		int rowWidth = this.list.getRowWidth();
-		this.infoText.setMaxWidth(rowWidth / 2);
-		int leftWidth = rowWidth - this.getTextX() - this.infoText.getWidth() - INFO_MARGIN * 2 - MENU_BUTTON_SIZE - MENU_BUTTON_MARGIN;
+		this.infoText.setMaxWidth(rowWidth / 3);
+		int leftWidth = (rowWidth - this.infoText.getWidth()) / 2 - this.getTextX() - INFO_MARGIN;
 		this.worldNameText.setMaxWidth(leftWidth);
 		this.idAndLastPlayedText.setMaxWidth(leftWidth);
 	}
@@ -133,7 +134,7 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 		} else if (text == this.idAndLastPlayedText) {
 			y = top + this.worldNameText.getHeight() + LINE_GAP;
 		} else if (text == this.infoText) {
-			x = this.getMenuButtonX() - INFO_MARGIN - text.getWidth();
+			x = (this.getContentX() + this.getContentRight() - text.getWidth()) / 2;
 			y = this.getContentYMiddle() - text.getHeight() / 2;
 		}
 		original.call(text, x, y);
@@ -141,6 +142,11 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 
 	@Inject(method = "extractContent", at = @At("TAIL"))
 	private void drawMenuButton(GuiGraphicsExtractor graphics, boolean hovered, CallbackInfo ci) {
+		// The world upload to Realms uses the same list, but has no menu
+		if (!(this.list.getScreen() instanceof WorldMenuHolder)) {
+			return;
+		}
+
 		int x = this.getMenuButtonX();
 		int y = this.getMenuButtonY();
 		boolean buttonHovered = hovered && this.isOverMenuButton(graphics.mouseX(), graphics.mouseY());
@@ -152,10 +158,12 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 				MENU_ICON_SIZE, MENU_ICON_SIZE, MENU_ICON_SIZE, MENU_ICON_SIZE);
 	}
 
-	// The button has no function yet, but a double click on it must not start the world
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
 	private void clickMenuButton(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
-		if (event.isLeftMouse() && this.isOverMenuButton(event.x(), event.y())) {
+		if (event.isLeftMouse() && this.isOverMenuButton(event.x(), event.y())
+				&& this.list.getScreen() instanceof WorldMenuHolder holder) {
+			WorldSelectionList.WorldListEntry entry = (WorldSelectionList.WorldListEntry) (Object) this;
+			holder.bws$openWorldMenu(entry, this.getMenuButtonX(), this.getMenuButtonY(), MENU_BUTTON_SIZE);
 			cir.setReturnValue(true);
 		}
 	}
