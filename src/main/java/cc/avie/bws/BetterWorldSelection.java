@@ -1,5 +1,7 @@
 package cc.avie.bws;
 
+import cc.avie.bws.playtime.ServerPlayTime;
+
 import net.fabricmc.api.ClientModInitializer;
 
 import org.slf4j.Logger;
@@ -12,5 +14,6 @@ public class BetterWorldSelection implements ClientModInitializer {
 
 	@Override
 	public void onInitializeClient() {
+		ServerPlayTime.register();
 	}
 }

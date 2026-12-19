@@ -5,6 +5,8 @@ import java.util.List;
 import cc.avie.bws.gui.AddServerEntry;
 import cc.avie.bws.gui.MenuButton;
 import cc.avie.bws.gui.ServerMenuHolder;
+import cc.avie.bws.playtime.PlayTimeText;
+import cc.avie.bws.playtime.ServerPlayTime;
 
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -52,6 +54,13 @@ public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry {
 	@Unique
 	private static final int STATUS_OFFSET = 11;
 
+	// Same with the play time below it
+	@Unique
+	private static final int STATUS_OFFSET_WITH_PLAY_TIME = 5;
+
+	@Unique
+	private static final int PLAY_TIME_Y = 18;
+
 	@Shadow
 	@Final
 	private JoinMultiplayerScreen screen;
@@ -63,6 +72,17 @@ public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry {
 	@Shadow
 	@Final
 	private ServerData serverData;
+
+	// Empty if there is none
+	@Unique
+	private String playTime = "";
+
+	// The time only changes while playing, the list is created again afterwards. Editing a server changes its address,
+	// but creates the list again as well.
+	@Inject(method = "<init>", at = @At("TAIL"))
+	private void loadPlayTime(CallbackInfo ci) {
+		this.playTime = PlayTimeText.format(ServerPlayTime.get(this.minecraft, this.serverData.ip));
+	}
 
 	@WrapOperation(
 		method = "extractContent",
@@ -87,8 +107,9 @@ public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry {
 		Component status = incompatible ? this.serverData.version : this.serverData.status;
 		int statusWidth = status == null ? 0 : this.minecraft.font.width(status);
 
-		int statusX = MenuButton.getX(this) - MARGIN - PING_ICON_WIDTH - PING_ICON_MARGIN - statusWidth;
-		return Math.max(statusX - MARGIN - this.getContentX() - TEXT_OFFSET, this.getContentWidth() / 4);
+		int rightWidth = Math.max(statusWidth + PING_ICON_MARGIN + PING_ICON_WIDTH, this.minecraft.font.width(this.playTime));
+		int rightX = MenuButton.getX(this) - MARGIN - rightWidth;
+		return Math.max(rightX - MARGIN - this.getContentX() - TEXT_OFFSET, this.getContentWidth() / 4);
 	}
 
 	// Moves the ping icon, the player count and their tooltips next to the menu button
@@ -109,7 +130,7 @@ public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry {
 		)
 	)
 	private int moveStatusToMiddle(int original) {
-		return original + STATUS_OFFSET;
+		return original + (this.playTime.isEmpty() ? STATUS_OFFSET : STATUS_OFFSET_WITH_PLAY_TIME);
 	}
 
 	// Vanilla only checks the mouse position, but the server could be behind the menu or the pinned entry
@@ -146,6 +167,7 @@ public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry {
 	@Inject(method = "extractContent", at = @At("RETURN"))
 	private void drawMenuButton(GuiGraphicsExtractor graphics, boolean hovered, CallbackInfo ci) {
 		MenuButton.draw(graphics, this, hovered);
+		PlayTimeText.drawRightAligned(graphics, this.minecraft.font, this.playTime, MenuButton.getX(this) - MARGIN, this.getContentY() + PLAY_TIME_Y);
 	}
 
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)

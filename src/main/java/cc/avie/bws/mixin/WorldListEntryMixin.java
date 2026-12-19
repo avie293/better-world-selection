@@ -1,21 +1,28 @@
 package cc.avie.bws.mixin;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import cc.avie.bws.gui.MenuButton;
 import cc.avie.bws.gui.WorldMenuHolder;
+import cc.avie.bws.playtime.PlayTimeText;
+import cc.avie.bws.playtime.WorldPlayTime;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 import net.minecraft.SharedConstants;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.worldselection.WorldSelectionList;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.Util;
 import net.minecraft.world.level.storage.LevelSummary;
 
 import org.spongepowered.asm.mixin.Final;
@@ -47,6 +54,10 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 	@Unique
 	private static final int INFO_MARGIN = 10;
 
+	// Space between the play time and the menu button
+	@Unique
+	private static final int PLAY_TIME_MARGIN = 10;
+
 	@Shadow
 	@Final
 	private WorldSelectionList list;
@@ -66,6 +77,14 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 	@Shadow
 	@Final
 	private StringWidget infoText;
+
+	@Shadow
+	@Final
+	private Minecraft minecraft;
+
+	// Empty if there is none
+	@Unique
+	private CompletableFuture<String> playTime;
 
 	@Shadow
 	private int getTextX() {
@@ -92,6 +111,18 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 		int leftWidth = (rowWidth - this.infoText.getWidth()) / 2 - this.getTextX() - INFO_MARGIN;
 		this.worldNameText.setMaxWidth(leftWidth);
 		this.idAndLastPlayedText.setMaxWidth(leftWidth);
+	}
+
+	// Reads the file in the background, the statistics of many worlds would slow down the list
+	@Inject(method = "<init>", at = @At("TAIL"))
+	private void loadPlayTime(CallbackInfo ci) {
+		if (this.isBroken()) {
+			this.playTime = CompletableFuture.completedFuture("");
+			return;
+		}
+		Path world = this.minecraft.getLevelSource().getLevelPath(this.summary.getLevelId());
+		UUID player = this.minecraft.getUser().getProfileId();
+		this.playTime = CompletableFuture.supplyAsync(() -> PlayTimeText.format(WorldPlayTime.read(world, player)), Util.ioPool());
 	}
 
 	// These worlds have no game mode and no version, asking for them would crash
@@ -146,6 +177,8 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 		// The world upload to Realms uses the same list, but has no menu
 		if (this.list.getScreen() instanceof WorldMenuHolder) {
 			MenuButton.draw(graphics, this, hovered);
+			PlayTimeText.drawRightAligned(graphics, this.minecraft.font, this.playTime.getNow(""),
+					MenuButton.getX(this) - PLAY_TIME_MARGIN, this.getContentYMiddle() - this.minecraft.font.lineHeight / 2);
 		}
 	}
 
