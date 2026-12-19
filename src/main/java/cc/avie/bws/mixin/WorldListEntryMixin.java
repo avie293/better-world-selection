@@ -7,6 +7,8 @@ import java.time.ZonedDateTime;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
+import cc.avie.bws.group.EntryGroup;
+import cc.avie.bws.group.FavoriteWorlds;
 import cc.avie.bws.gui.MenuButton;
 import cc.avie.bws.gui.WorldMenuHolder;
 import cc.avie.bws.playtime.PlayTimeText;
@@ -101,7 +103,7 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 		}
 
 		// Worlds that can't be played keep the vanilla text, it contains the reason
-		if (!this.summary.isDisabled() && !this.isBroken()) {
+		if (!this.summary.isDisabled() && !EntryGroup.isBroken(this.summary)) {
 			this.infoText.setMessage(this.createInfoText());
 		}
 
@@ -116,19 +118,13 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 	// Reads the file in the background, the statistics of many worlds would slow down the list
 	@Inject(method = "<init>", at = @At("TAIL"))
 	private void loadPlayTime(CallbackInfo ci) {
-		if (this.isBroken()) {
+		if (EntryGroup.isBroken(this.summary)) {
 			this.playTime = CompletableFuture.completedFuture("");
 			return;
 		}
 		Path world = this.minecraft.getLevelSource().getLevelPath(this.summary.getLevelId());
 		UUID player = this.minecraft.getUser().getProfileId();
 		this.playTime = CompletableFuture.supplyAsync(() -> PlayTimeText.format(WorldPlayTime.read(world, player)), Util.ioPool());
-	}
-
-	// These worlds have no game mode and no version, asking for them would crash
-	@Unique
-	private boolean isBroken() {
-		return this.summary instanceof LevelSummary.CorruptedLevelSummary || this.summary instanceof LevelSummary.SymlinkLevelSummary;
 	}
 
 	@Unique
@@ -189,5 +185,12 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 			holder.bws$openMenu((WorldSelectionList.WorldListEntry) (Object) this);
 			cir.setReturnValue(true);
 		}
+	}
+
+
+	// A new world could get the same folder name
+	@Inject(method = "doDeleteWorld", at = @At("TAIL"))
+	private void removeFavorite(CallbackInfo ci) {
+		FavoriteWorlds.remove(this.summary.getLevelId());
 	}
 }

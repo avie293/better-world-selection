@@ -2,7 +2,7 @@ package cc.avie.bws.mixin;
 
 import java.util.List;
 
-import cc.avie.bws.gui.AddServerEntry;
+import cc.avie.bws.gui.GroupedServerList;
 import cc.avie.bws.gui.MenuButton;
 import cc.avie.bws.gui.ServerMenuHolder;
 import cc.avie.bws.playtime.PlayTimeText;
@@ -20,6 +20,7 @@ import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.multiplayer.ServerSelectionList;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.util.FormattedCharSequence;
@@ -154,14 +155,39 @@ public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry {
 		}
 	}
 
-	// Vanilla uses this as the position in the saved server list, which does not contain the pinned entry
+	// Vanilla uses the position in the whole list for the move arrows. Servers only move inside of their group, so all
+	// positions are the ones in the group instead.
 	@ModifyExpressionValue(
 		method = {"extractContent", "keyPressed", "mouseClicked"},
 		at = @At(value = "INVOKE", target = "Ljava/util/List;indexOf(Ljava/lang/Object;)I")
 	)
-	private int ignorePinnedEntry(int index) {
-		ServerSelectionList list = ((JoinMultiplayerScreenAccessor) this.screen).bws$getServerSelectionList();
-		return index > 0 && list.children().getFirst() instanceof AddServerEntry ? index - 1 : index;
+	private int getPositionInGroup(int original) {
+		return this.getGroup().indexOf((Object) this);
+	}
+
+	@WrapOperation(
+		method = {"extractContent", "keyPressed", "mouseClicked"},
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ServerList;size()I")
+	)
+	private int getGroupSize(ServerList servers, Operation<Integer> original) {
+		return this.getGroup().size();
+	}
+
+	@Inject(method = "swap", at = @At("HEAD"), cancellable = true)
+	private void swapInGroup(int from, int to, CallbackInfo ci) {
+		List<ServerSelectionList.OnlineServerEntry> group = this.getGroup();
+		this.getList().bws$swap(group.get(from), group.get(to));
+		ci.cancel();
+	}
+
+	@Unique
+	private List<ServerSelectionList.OnlineServerEntry> getGroup() {
+		return this.getList().bws$getGroup((ServerSelectionList.OnlineServerEntry) (Object) this);
+	}
+
+	@Unique
+	private GroupedServerList getList() {
+		return (GroupedServerList) ((JoinMultiplayerScreenAccessor) this.screen).bws$getServerSelectionList();
 	}
 
 	@Inject(method = "extractContent", at = @At("RETURN"))
@@ -177,4 +203,5 @@ public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry {
 			cir.setReturnValue(true);
 		}
 	}
+
 }

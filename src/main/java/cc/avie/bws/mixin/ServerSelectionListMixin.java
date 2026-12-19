@@ -1,10 +1,15 @@
 package cc.avie.bws.mixin;
 
-import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 
+import cc.avie.bws.group.EntryGroup;
+import cc.avie.bws.group.GroupedServer;
 import cc.avie.bws.gui.AddServerEntry;
+import cc.avie.bws.gui.GroupHeader;
+import cc.avie.bws.gui.GroupedServerList;
+import cc.avie.bws.gui.ServerGroupHeader;
 import cc.avie.bws.gui.ServerMenuHolder;
 
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
@@ -16,6 +21,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.gui.screens.multiplayer.JoinMultiplayerScreen;
 import net.minecraft.client.gui.screens.multiplayer.ServerSelectionList;
+import net.minecraft.client.multiplayer.ServerData;
 
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -27,7 +33,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 // Mostly the same changes as in WorldSelectionListMixin
 @Mixin(ServerSelectionList.class)
-public abstract class ServerSelectionListMixin extends ObjectSelectionList<ServerSelectionList.Entry> {
+public abstract class ServerSelectionListMixin extends ObjectSelectionList<ServerSelectionList.Entry> implements GroupedServerList {
 	// Space on both sides of the entries, the scrollbar (6 wide) has to fit into the right one
 	@Unique
 	private static final int SIDE_MARGIN = 10;
@@ -38,6 +44,16 @@ public abstract class ServerSelectionListMixin extends ObjectSelectionList<Serve
 	@Shadow
 	@Final
 	private JoinMultiplayerScreen screen;
+
+	// In the same order as the saved server list
+	@Shadow
+	@Final
+	private List<ServerSelectionList.OnlineServerEntry> onlineServers;
+
+	@Shadow
+	private void refreshEntries() {
+		throw new AssertionError();
+	}
 
 	private ServerSelectionListMixin(Minecraft minecraft, int width, int height, int y, int entryHeight) {
 		super(minecraft, width, height, y, entryHeight);
@@ -52,22 +68,77 @@ public abstract class ServerSelectionListMixin extends ObjectSelectionList<Serve
 		method = "refreshEntries",
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/multiplayer/ServerSelectionList;replaceEntries(Ljava/util/Collection;)V")
 	)
-	private void addAddServerEntry(ServerSelectionList list, Collection<ServerSelectionList.Entry> entries, Operation<Void> original) {
-		List<ServerSelectionList.Entry> withPinned = new ArrayList<>(entries);
-		withPinned.addFirst(new AddServerEntry(this.minecraft, list, ((ServerMenuHolder) this.screen)::bws$addServer));
-		original.call(list, withPinned);
+	private void addInGroups(ServerSelectionList list, Collection<ServerSelectionList.Entry> entries, Operation<Void> original) {
+		this.clearEntries();
+		this.addEntry(new AddServerEntry(this.minecraft, list, ((ServerMenuHolder) this.screen)::bws$addServer));
+
+		for (EntryGroup group : EntryGroup.values()) {
+			List<ServerSelectionList.OnlineServerEntry> servers = this.getServers(group);
+			if (!servers.isEmpty()) {
+				this.addEntry(new ServerGroupHeader(this.minecraft.font, group.getServerLabel()), GroupHeader.HEIGHT);
+				servers.forEach(this::addEntry);
+			}
+		}
+
+		// The LAN worlds stay at the end
+		for (ServerSelectionList.Entry entry : entries) {
+			if (!(entry instanceof ServerSelectionList.OnlineServerEntry)) {
+				this.addEntry(entry);
+			}
+		}
 	}
 
-	// Vanilla uses the positions in the saved server list here, the pinned entry moves all servers down by one
+	@Unique
+	private List<ServerSelectionList.OnlineServerEntry> getServers(EntryGroup group) {
+		return this.onlineServers.stream().filter(server -> EntryGroup.of((GroupedServer) server.getServerData()) == group).toList();
+	}
+
 	@Override
-	protected void swap(int from, int to) {
+	public List<ServerSelectionList.OnlineServerEntry> bws$getGroup(ServerSelectionList.OnlineServerEntry entry) {
+		return this.getServers(EntryGroup.of((GroupedServer) entry.getServerData()));
+	}
+
+	@Override
+	public void bws$swap(ServerSelectionList.OnlineServerEntry from, ServerSelectionList.OnlineServerEntry to) {
+		int savedFrom = this.onlineServers.indexOf(from);
+		int savedTo = this.onlineServers.indexOf(to);
+		this.screen.getServers().swap(savedFrom, savedTo);
+		Collections.swap(this.onlineServers, savedFrom, savedTo);
+
+		this.swap(this.children().indexOf(from), this.children().indexOf(to));
 		AddServerEntry pinned = this.getPinnedEntry();
-		if (pinned == null) {
-			super.swap(from, to);
-			return;
+		if (pinned != null) {
+			this.scrollBelow(pinned, from);
 		}
-		super.swap(from + 1, to + 1);
-		this.scrollBelow(pinned, this.children().get(to + 1));
+	}
+
+	@Override
+	public void bws$updateGroups() {
+		boolean changed = false;
+		for (ServerSelectionList.OnlineServerEntry entry : this.onlineServers) {
+			ServerData.State state = entry.getServerData().state();
+			// Servers that did not answer yet stay where they were the last time
+			if (state == ServerData.State.SUCCESSFUL || state == ServerData.State.INCOMPATIBLE) {
+				GroupedServer server = (GroupedServer) entry.getServerData();
+				boolean incompatible = state == ServerData.State.INCOMPATIBLE;
+				if (server.bws$isIncompatible() != incompatible) {
+					server.bws$setIncompatible(incompatible);
+					changed = true;
+				}
+			}
+		}
+
+		if (changed) {
+			this.screen.getServers().save();
+			this.bws$regroup();
+		}
+	}
+
+	@Override
+	public void bws$regroup() {
+		double scrollAmount = this.scrollAmount();
+		this.refreshEntries();
+		this.setScrollAmount(scrollAmount);
 	}
 
 	// Cuts off the servers below the pinned entry, so they don't show up behind it
@@ -85,7 +156,12 @@ public abstract class ServerSelectionListMixin extends ObjectSelectionList<Serve
 		graphics.enableScissor(this.getX(), top, this.getRight(), this.getBottom());
 		for (ServerSelectionList.Entry entry : this.children()) {
 			if (entry != pinned && entry.getY() + entry.getHeight() > top && entry.getY() < this.getBottom()) {
-				this.extractItem(graphics, entry);
+				if (entry instanceof GroupHeader) {
+					// Without the frame of a hovered or selected server
+					entry.extractContent(graphics, false);
+				} else {
+					this.extractItem(graphics, entry);
+				}
 			}
 		}
 		graphics.disableScissor();

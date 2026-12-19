@@ -104,5 +104,9 @@ public class DropdownMenu {
 	}
 
 	public record Item(Component label, boolean active, Runnable action) {
+		public static Item favorite(boolean favorite, Runnable toggle) {
+			String key = favorite ? "remove" : "add";
+			return new Item(Component.translatable("better-world-selection.favorites." + key), true, toggle);
+		}
 	}
 }

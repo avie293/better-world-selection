@@ -3,8 +3,10 @@ package cc.avie.bws.mixin;
 import java.util.ArrayList;
 import java.util.List;
 
+import cc.avie.bws.group.GroupedServer;
 import cc.avie.bws.gui.DirectConnectionButton;
 import cc.avie.bws.gui.DropdownMenu;
+import cc.avie.bws.gui.GroupedServerList;
 import cc.avie.bws.gui.ServerMenuHolder;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -21,6 +23,7 @@ import net.minecraft.client.gui.screens.multiplayer.ServerSelectionList;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.multiplayer.ServerList;
 import net.minecraft.client.multiplayer.ServerStatusPinger;
 import net.minecraft.network.chat.Component;
 
@@ -52,6 +55,9 @@ public abstract class JoinMultiplayerScreenMixin extends Screen implements Serve
 
 	@Shadow
 	protected ServerSelectionList serverSelectionList;
+
+	@Shadow
+	private ServerList servers;
 
 	@Shadow
 	private Button editButton;
@@ -155,8 +161,10 @@ public abstract class JoinMultiplayerScreenMixin extends Screen implements Serve
 
 		List<DropdownMenu.Item> items = new ArrayList<>();
 		items.add(new DropdownMenu.Item(Component.translatable("selectServer.select"), true, entry::join));
-		// LAN worlds are not saved, there is nothing to edit or delete
-		if (entry instanceof ServerSelectionList.OnlineServerEntry) {
+		// LAN worlds are not saved, there is nothing to change
+		if (entry instanceof ServerSelectionList.OnlineServerEntry online) {
+			GroupedServer server = (GroupedServer) online.getServerData();
+			items.add(DropdownMenu.Item.favorite(server.bws$isFavorite(), () -> this.toggleFavorite(server)));
 			items.add(new DropdownMenu.Item(Component.translatable("selectServer.edit"), true, () -> this.pressFor(entry, this.editButton)));
 			items.add(new DropdownMenu.Item(Component.translatable("selectServer.delete"), true, () -> this.pressFor(entry, this.deleteButton)));
 		}
@@ -166,6 +174,13 @@ public abstract class JoinMultiplayerScreenMixin extends Screen implements Serve
 	@Override
 	public boolean bws$isMenuOpen() {
 		return this.menu != null;
+	}
+
+	@Unique
+	private void toggleFavorite(GroupedServer server) {
+		server.bws$setFavorite(!server.bws$isFavorite());
+		this.servers.save();
+		((GroupedServerList) this.serverSelectionList).bws$regroup();
 	}
 
 	// The vanilla buttons use the selected server
@@ -178,6 +193,14 @@ public abstract class JoinMultiplayerScreenMixin extends Screen implements Serve
 	@Unique
 	private void press(Button button) {
 		button.onPress(new MouseButtonInfo(0, 0));
+	}
+
+	// Waits for the menu to close, its server could move away otherwise
+	@Inject(method = "tick", at = @At("TAIL"))
+	private void updateGroups(CallbackInfo ci) {
+		if (this.serverSelectionList != null && this.menu == null) {
+			((GroupedServerList) this.serverSelectionList).bws$updateGroups();
+		}
 	}
 
 	// The menu would be at the wrong position after resizing the window

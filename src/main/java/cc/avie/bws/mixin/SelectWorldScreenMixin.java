@@ -3,7 +3,9 @@ package cc.avie.bws.mixin;
 import java.util.List;
 import java.util.function.Consumer;
 
+import cc.avie.bws.group.FavoriteWorlds;
 import cc.avie.bws.gui.DropdownMenu;
+import cc.avie.bws.gui.GroupedList;
 import cc.avie.bws.gui.WorldMenuHolder;
 
 import com.mojang.blaze3d.Blaze3D;
@@ -62,6 +64,7 @@ public abstract class SelectWorldScreenMixin extends Screen implements WorldMenu
 		LevelSummary summary = entry.getLevelSummary();
 		this.menu = new DropdownMenu(this.font, List.of(
 				new DropdownMenu.Item(summary.primaryActionMessage(), summary.primaryActionActive(), entry::joinWorld),
+				DropdownMenu.Item.favorite(FavoriteWorlds.contains(summary.getLevelId()), () -> this.toggleFavorite(summary)),
 				new DropdownMenu.Item(Component.translatable("selectWorld.edit"), summary.canEdit(), entry::editWorld),
 				new DropdownMenu.Item(Component.translatable("selectWorld.recreate"), summary.canRecreate(), entry::recreateWorld),
 				new DropdownMenu.Item(Component.translatable("selectWorld.edit.openFolder"), true, () -> this.openFolder(summary)),
@@ -72,6 +75,12 @@ public abstract class SelectWorldScreenMixin extends Screen implements WorldMenu
 	@Override
 	public boolean bws$isMenuOpen() {
 		return this.menu != null;
+	}
+
+	@Unique
+	private void toggleFavorite(LevelSummary summary) {
+		FavoriteWorlds.toggle(summary.getLevelId());
+		((GroupedList) this.list).bws$regroup();
 	}
 
 	@Unique

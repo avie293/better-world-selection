@@ -3,6 +3,7 @@
 	"package": "cc.avie.bws.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"AbstractSelectionListMixin",
 		"EditWorldScreenMixin",
 		"JoinMultiplayerScreenAccessor",
 		"JoinMultiplayerScreenMixin",
@@ -10,6 +11,7 @@
 		"NetworkServerEntryMixin",
 		"OnlineServerEntryMixin",
 		"SelectWorldScreenMixin",
+		"ServerDataMixin",
 		"ServerSelectionListMixin",
 		"WorldListEntryMixin",
 		"WorldSelectionListMixin"
