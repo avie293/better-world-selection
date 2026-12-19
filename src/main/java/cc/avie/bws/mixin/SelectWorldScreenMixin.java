@@ -1,9 +1,12 @@
 package cc.avie.bws.mixin;
 
+import java.util.List;
 import java.util.function.Consumer;
 
-import cc.avie.bws.gui.WorldMenu;
+import cc.avie.bws.gui.DropdownMenu;
 import cc.avie.bws.gui.WorldMenuHolder;
+
+import com.mojang.blaze3d.Blaze3D;
 
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
@@ -15,6 +18,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.storage.LevelSummary;
 
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -30,9 +34,12 @@ public abstract class SelectWorldScreenMixin extends Screen implements WorldMenu
 	@Final
 	private HeaderAndFooterLayout layout;
 
+	@Shadow
+	private WorldSelectionList list;
+
 	// The opened menu, null if there is none
 	@Unique
-	private WorldMenu worldMenu;
+	private DropdownMenu menu;
 
 	private SelectWorldScreenMixin(Component title) {
 		super(title);
@@ -48,52 +55,67 @@ public abstract class SelectWorldScreenMixin extends Screen implements WorldMenu
 	}
 
 	@Override
-	public void bws$openWorldMenu(WorldSelectionList.WorldListEntry entry, int buttonX, int buttonY, int buttonSize) {
-		this.worldMenu = new WorldMenu(this.font, entry, buttonX, buttonY, buttonSize, this.height);
+	public void bws$openMenu(WorldSelectionList.WorldListEntry entry) {
+		// Selecting a partly hidden world scrolls the list, this has to happen before the menu gets its position
+		this.list.setSelected(entry);
+
+		LevelSummary summary = entry.getLevelSummary();
+		this.menu = new DropdownMenu(this.font, List.of(
+				new DropdownMenu.Item(summary.primaryActionMessage(), summary.primaryActionActive(), entry::joinWorld),
+				new DropdownMenu.Item(Component.translatable("selectWorld.edit"), summary.canEdit(), entry::editWorld),
+				new DropdownMenu.Item(Component.translatable("selectWorld.recreate"), summary.canRecreate(), entry::recreateWorld),
+				new DropdownMenu.Item(Component.translatable("selectWorld.edit.openFolder"), true, () -> this.openFolder(summary)),
+				new DropdownMenu.Item(Component.translatable("selectWorld.delete"), summary.canDelete(), entry::deleteWorld)
+		), entry, this.height);
 	}
 
 	@Override
-	public boolean bws$isWorldMenuOpen() {
-		return this.worldMenu != null;
+	public boolean bws$isMenuOpen() {
+		return this.menu != null;
+	}
+
+	@Unique
+	private void openFolder(LevelSummary summary) {
+		Blaze3D.openPath(this.minecraft.getLevelSource().getLevelPath(summary.getLevelId()));
 	}
 
 	// The menu would be at the wrong position after resizing the window
 	@Inject(method = "repositionElements", at = @At("HEAD"))
 	private void closeMenuOnResize(CallbackInfo ci) {
-		this.worldMenu = null;
+		this.menu = null;
 	}
 
 	@Override
 	public void extractRenderState(GuiGraphicsExtractor graphics) {
 		super.extractRenderState(graphics);
-		if (this.worldMenu != null) {
+		if (this.menu != null) {
 			// Draws the menu on top of everything else
 			graphics.nextStratum();
-			this.worldMenu.draw(graphics);
+			this.menu.draw(graphics);
 		}
 	}
 
 	@Override
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-		if (this.worldMenu == null) {
+		if (this.menu == null) {
 			return super.mouseClicked(event, doubleClick);
 		}
-		if (this.worldMenu.click(event)) {
-			this.worldMenu = null;
+		if (this.menu.click(event)) {
+			this.menu = null;
 		}
 		return true;
 	}
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		this.worldMenu = null;
+		this.menu = null;
 		return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
 	}
 
 	@Override
 	public boolean keyPressed(KeyEvent event) {
-		if (this.worldMenu != null) {
-			this.worldMenu = null;
+		if (this.menu != null) {
+			this.menu = null;
 			if (event.isEscape()) {
 				return true;
 			}

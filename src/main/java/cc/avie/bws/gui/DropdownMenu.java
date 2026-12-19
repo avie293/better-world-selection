@@ -2,22 +2,19 @@ package cc.avie.bws.gui;
 
 import java.util.List;
 
-import com.mojang.blaze3d.Blaze3D;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.worldselection.WorldSelectionList;
+import net.minecraft.client.gui.components.ObjectSelectionList;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.level.storage.LevelSummary;
 
 /**
- * The dropdown with the options of a single world.
+ * The dropdown with the options of a single list entry.
  */
-public class WorldMenu {
+public class DropdownMenu {
 	private static final int ITEM_HEIGHT = 16;
 	private static final int TEXT_PADDING = 6;
 	private static final int BORDER = 1;
@@ -37,17 +34,12 @@ public class WorldMenu {
 	private final int width;
 	private final int height;
 
-	public WorldMenu(Font font, WorldSelectionList.WorldListEntry entry, int buttonX, int buttonY, int buttonSize, int screenHeight) {
-		LevelSummary summary = entry.getLevelSummary();
-
+	/**
+	 * Creates the menu next to the {@link MenuButton} of the entry.
+	 */
+	public DropdownMenu(Font font, List<Item> items, ObjectSelectionList.Entry<?> entry, int screenHeight) {
 		this.font = font;
-		this.items = List.of(
-				new Item(summary.primaryActionMessage(), summary.primaryActionActive(), entry::joinWorld),
-				new Item(Component.translatable("selectWorld.edit"), summary.canEdit(), entry::editWorld),
-				new Item(Component.translatable("selectWorld.recreate"), summary.canRecreate(), entry::recreateWorld),
-				new Item(Component.translatable("selectWorld.edit.openFolder"), true, () -> openFolder(summary)),
-				new Item(Component.translatable("selectWorld.delete"), summary.canDelete(), entry::deleteWorld)
-		);
+		this.items = List.copyOf(items);
 
 		int textWidth = 0;
 		for (Item item : this.items) {
@@ -57,8 +49,9 @@ public class WorldMenu {
 		this.height = this.items.size() * ITEM_HEIGHT + BORDER * 2;
 
 		// Aligned to the right side of the button, above it if there is no space below
-		this.x = buttonX + buttonSize - this.width;
-		int below = buttonY + buttonSize + BUTTON_GAP;
+		int buttonY = MenuButton.getY(entry);
+		this.x = MenuButton.getX(entry) + MenuButton.SIZE - this.width;
+		int below = buttonY + MenuButton.SIZE + BUTTON_GAP;
 		this.y = below + this.height <= screenHeight ? below : buttonY - BUTTON_GAP - this.height;
 	}
 
@@ -97,10 +90,6 @@ public class WorldMenu {
 		return true;
 	}
 
-	private static void openFolder(LevelSummary summary) {
-		Blaze3D.openPath(Minecraft.getInstance().getLevelSource().getLevelPath(summary.getLevelId()));
-	}
-
 	private boolean isMouseOver(double mouseX, double mouseY) {
 		return mouseX >= this.x && mouseX < this.x + this.width && mouseY >= this.y && mouseY < this.y + this.height;
 	}
@@ -114,6 +103,6 @@ public class WorldMenu {
 		return index < this.items.size() ? this.items.get(index) : null;
 	}
 
-	private record Item(Component label, boolean active, Runnable action) {
+	public record Item(Component label, boolean active, Runnable action) {
 	}
 }

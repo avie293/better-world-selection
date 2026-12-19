@@ -103,7 +103,7 @@ public abstract class WorldSelectionListMixin extends ObjectSelectionList<WorldS
 	// The worlds behind an opened menu should not react to the mouse
 	@Override
 	public boolean isMouseOver(double mouseX, double mouseY) {
-		if (this.getScreen() instanceof WorldMenuHolder holder && holder.bws$isWorldMenuOpen()) {
+		if (this.getScreen() instanceof WorldMenuHolder holder && holder.bws$isMenuOpen()) {
 			return false;
 		}
 		return super.isMouseOver(mouseX, mouseY);

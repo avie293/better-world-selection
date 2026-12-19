@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 
-import cc.avie.bws.BetterWorldSelection;
+import cc.avie.bws.gui.MenuButton;
 import cc.avie.bws.gui.WorldMenuHolder;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -12,12 +12,10 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.worldselection.WorldSelectionList;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.storage.LevelSummary;
 
 import org.spongepowered.asm.mixin.Final;
@@ -48,29 +46,6 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 	// Space between the texts on the left and the info text
 	@Unique
 	private static final int INFO_MARGIN = 10;
-
-	@Unique
-	private static final Identifier MENU_ICON = Identifier.fromNamespaceAndPath(BetterWorldSelection.MOD_ID, "gui/buttons/3dot.png");
-
-	@Unique
-	private static final int MENU_ICON_SIZE = 16;
-
-	@Unique
-	private static final int MENU_BUTTON_SIZE = 20;
-
-	// Space between the menu button and the right side of the entry
-	@Unique
-	private static final int MENU_BUTTON_MARGIN = 6;
-
-	// Same colors as the frame around the selected world
-	@Unique
-	private static final int MENU_BACKGROUND_COLOR = 0xFF000000;
-
-	@Unique
-	private static final int MENU_BORDER_COLOR = 0xFF808080;
-
-	@Unique
-	private static final int MENU_BORDER_HOVERED_COLOR = 0xFFFFFFFF;
 
 	@Shadow
 	@Final
@@ -169,47 +144,17 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 	@Inject(method = "extractContent", at = @At("RETURN"))
 	private void drawMenuButton(GuiGraphicsExtractor graphics, boolean hovered, CallbackInfo ci) {
 		// The world upload to Realms uses the same list, but has no menu
-		if (!(this.list.getScreen() instanceof WorldMenuHolder)) {
-			return;
+		if (this.list.getScreen() instanceof WorldMenuHolder) {
+			MenuButton.draw(graphics, this, hovered);
 		}
-
-		int x = this.getMenuButtonX();
-		int y = this.getMenuButtonY();
-		boolean buttonHovered = hovered && this.isOverMenuButton(graphics.mouseX(), graphics.mouseY());
-		int iconOffset = (MENU_BUTTON_SIZE - MENU_ICON_SIZE) / 2;
-
-		graphics.fill(x, y, x + MENU_BUTTON_SIZE, y + MENU_BUTTON_SIZE, MENU_BACKGROUND_COLOR);
-		graphics.outline(x, y, MENU_BUTTON_SIZE, MENU_BUTTON_SIZE, buttonHovered ? MENU_BORDER_HOVERED_COLOR : MENU_BORDER_COLOR);
-		graphics.blit(GuiPipeline.TEXTURED, MENU_ICON, x + iconOffset, y + iconOffset, 0.0F, 0.0F,
-				MENU_ICON_SIZE, MENU_ICON_SIZE, MENU_ICON_SIZE, MENU_ICON_SIZE);
 	}
 
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
 	private void clickMenuButton(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
-		if (event.isLeftMouse() && this.isOverMenuButton(event.x(), event.y())
+		if (event.isLeftMouse() && MenuButton.isMouseOver(this, event.x(), event.y())
 				&& this.list.getScreen() instanceof WorldMenuHolder holder) {
-			WorldSelectionList.WorldListEntry entry = (WorldSelectionList.WorldListEntry) (Object) this;
-			// Selecting a partly hidden world scrolls the list, this has to happen before the menu gets its position
-			this.list.setSelected(entry);
-			holder.bws$openWorldMenu(entry, this.getMenuButtonX(), this.getMenuButtonY(), MENU_BUTTON_SIZE);
+			holder.bws$openMenu((WorldSelectionList.WorldListEntry) (Object) this);
 			cir.setReturnValue(true);
 		}
-	}
-
-	@Unique
-	private int getMenuButtonX() {
-		return this.getContentRight() - MENU_BUTTON_MARGIN - MENU_BUTTON_SIZE;
-	}
-
-	@Unique
-	private int getMenuButtonY() {
-		return this.getContentYMiddle() - MENU_BUTTON_SIZE / 2;
-	}
-
-	@Unique
-	private boolean isOverMenuButton(double mouseX, double mouseY) {
-		int x = this.getMenuButtonX();
-		int y = this.getMenuButtonY();
-		return mouseX >= x && mouseX < x + MENU_BUTTON_SIZE && mouseY >= y && mouseY < y + MENU_BUTTON_SIZE;
 	}
 }
