@@ -189,6 +189,8 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 		if (event.isLeftMouse() && this.isOverMenuButton(event.x(), event.y())
 				&& this.list.getScreen() instanceof WorldMenuHolder holder) {
 			WorldSelectionList.WorldListEntry entry = (WorldSelectionList.WorldListEntry) (Object) this;
+			// Selecting a partly hidden world scrolls the list, this has to happen before the menu gets its position
+			this.list.setSelected(entry);
 			holder.bws$openWorldMenu(entry, this.getMenuButtonX(), this.getMenuButtonY(), MENU_BUTTON_SIZE);
 			cir.setReturnValue(true);
 		}

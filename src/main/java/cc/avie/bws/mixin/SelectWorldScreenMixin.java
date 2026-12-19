@@ -8,9 +8,7 @@ import cc.avie.bws.gui.WorldMenuHolder;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.layouts.HeaderAndFooterLayout;
-import net.minecraft.client.gui.layouts.LinearLayout;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.SelectWorldScreen;
 import net.minecraft.client.gui.screens.worldselection.WorldSelectionList;
 import net.minecraft.client.input.KeyEvent;
@@ -28,9 +26,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(SelectWorldScreen.class)
 public abstract class SelectWorldScreenMixin extends Screen implements WorldMenuHolder {
-	@Unique
-	private static final int FOOTER_BUTTON_GAP = 8;
-
 	@Shadow
 	@Final
 	private HeaderAndFooterLayout layout;
@@ -43,16 +38,12 @@ public abstract class SelectWorldScreenMixin extends Screen implements WorldMenu
 		super(title);
 	}
 
-	// The options of the selected world are in the world menu, only the other two buttons stay at the bottom.
+	// The world options are in the world menu and new worlds are created in the list, only the back button stays at the bottom.
 	// Vanilla skips updating its buttons if they were not created.
 	@Inject(method = "createFooterButtons", at = @At("HEAD"), cancellable = true)
 	private void createSmallFooter(Consumer<WorldSelectionList.WorldListEntry> onPlay, WorldSelectionList list, CallbackInfo ci) {
 		this.layout.setFooterHeight(HeaderAndFooterLayout.DEFAULT_HEADER_AND_FOOTER_HEIGHT);
-
-		LinearLayout footer = this.layout.addToFooter(LinearLayout.horizontal().spacing(FOOTER_BUTTON_GAP));
-		footer.addChild(Button.builder(Component.translatable("selectWorld.create"),
-				button -> CreateWorldScreen.openFresh(this.minecraft, list::returnToScreen)).build());
-		footer.addChild(Button.builder(CommonComponents.GUI_BACK, button -> this.onClose()).build());
+		this.layout.addToFooter(Button.builder(CommonComponents.GUI_BACK, button -> this.onClose()).build());
 		ci.cancel();
 	}
 
