@@ -3,6 +3,7 @@ package cc.avie.bws.mixin;
 import java.util.ArrayList;
 import java.util.List;
 
+import cc.avie.bws.compat.essential.EssentialTabs;
 import cc.avie.bws.group.GroupedServer;
 import cc.avie.bws.gui.DirectConnectionButton;
 import cc.avie.bws.gui.DropdownMenu;
@@ -141,11 +142,11 @@ public abstract class JoinMultiplayerScreenMixin extends Screen implements Serve
 		}
 	}
 
-	// In the upper right corner, next to the title
+	// In the upper right corner, next to the title. Other mods like Essential make the header higher to add something below.
 	@Unique
 	private void placeDirectConnectionBox() {
 		int x = this.width - SIDE_MARGIN - DirectConnectionButton.WIDTH;
-		int y = (this.layout.getHeaderHeight() - DirectConnectionButton.HEIGHT) / 2;
+		int y = (HeaderAndFooterLayout.DEFAULT_HEADER_AND_FOOTER_HEIGHT - DirectConnectionButton.HEIGHT) / 2;
 		this.directConnectionBox.setPosition(x, y);
 	}
 
@@ -160,9 +161,10 @@ public abstract class JoinMultiplayerScreenMixin extends Screen implements Serve
 		this.serverSelectionList.setSelected(entry);
 
 		List<DropdownMenu.Item> items = new ArrayList<>();
-		items.add(new DropdownMenu.Item(Component.translatable("selectServer.select"), true, entry::join));
-		// LAN worlds are not saved, there is nothing to change
-		if (entry instanceof ServerSelectionList.OnlineServerEntry online) {
+		String join = EssentialTabs.isFriendsTabOpen() ? "better-world-selection.friends.join" : "selectServer.select";
+		items.add(new DropdownMenu.Item(Component.translatable(join), true, entry::join));
+		// LAN worlds and the servers of friends are not saved, there is nothing to change
+		if (!EssentialTabs.isCustomTabOpen() && entry instanceof ServerSelectionList.OnlineServerEntry online) {
 			GroupedServer server = (GroupedServer) online.getServerData();
 			items.add(DropdownMenu.Item.favorite(server.bws$isFavorite(), () -> this.toggleFavorite(server)));
 			items.add(new DropdownMenu.Item(Component.translatable("selectServer.edit"), true, () -> this.pressFor(entry, this.editButton)));
@@ -198,7 +200,7 @@ public abstract class JoinMultiplayerScreenMixin extends Screen implements Serve
 	// Waits for the menu to close, its server could move away otherwise
 	@Inject(method = "tick", at = @At("TAIL"))
 	private void updateGroups(CallbackInfo ci) {
-		if (this.serverSelectionList != null && this.menu == null) {
+		if (this.serverSelectionList != null && this.menu == null && !EssentialTabs.isCustomTabOpen()) {
 			((GroupedServerList) this.serverSelectionList).bws$updateGroups();
 		}
 	}

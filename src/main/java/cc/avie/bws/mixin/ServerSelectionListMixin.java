@@ -4,6 +4,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
 
+import cc.avie.bws.compat.essential.EssentialTabs;
 import cc.avie.bws.group.EntryGroup;
 import cc.avie.bws.group.GroupedServer;
 import cc.avie.bws.gui.AddServerEntry;
@@ -69,6 +70,12 @@ public abstract class ServerSelectionListMixin extends ObjectSelectionList<Serve
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/multiplayer/ServerSelectionList;replaceEntries(Ljava/util/Collection;)V")
 	)
 	private void addInGroups(ServerSelectionList list, Collection<ServerSelectionList.Entry> entries, Operation<Void> original) {
+		// These servers are not saved, they can't be grouped and there is nothing to add
+		if (EssentialTabs.isCustomTabOpen()) {
+			original.call(list, entries);
+			return;
+		}
+
 		this.clearEntries();
 		this.addEntry(new AddServerEntry(this.minecraft, list, ((ServerMenuHolder) this.screen)::bws$addServer));
 

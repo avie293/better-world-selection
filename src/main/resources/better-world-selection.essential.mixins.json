@@ -1,0 +1,15 @@
+{
+	"required": true,
+	"package": "cc.avie.bws.compat.essential.mixin",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"EssentialFriendsIndicatorMixin",
+		"EssentialServerEntryMixin",
+		"EssentialServerListMixin",
+		"EssentialServerPingMixin",
+		"EssentialServerScreenMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

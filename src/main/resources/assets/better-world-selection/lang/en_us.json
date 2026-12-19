@@ -4,5 +4,6 @@
 	"better-world-selection.group.favorites": "Favorites",
 	"better-world-selection.group.worlds": "Worlds",
 	"better-world-selection.group.servers": "Servers",
-	"better-world-selection.group.incompatible": "Incompatible"
+	"better-world-selection.group.incompatible": "Incompatible",
+	"better-world-selection.friends.join": "Join Friend"
 }

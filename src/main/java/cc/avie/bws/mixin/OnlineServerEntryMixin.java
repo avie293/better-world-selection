@@ -2,9 +2,12 @@ package cc.avie.bws.mixin;
 
 import java.util.List;
 
+import cc.avie.bws.compat.essential.EssentialServers;
+import cc.avie.bws.compat.essential.EssentialTabs;
 import cc.avie.bws.gui.GroupedServerList;
 import cc.avie.bws.gui.MenuButton;
 import cc.avie.bws.gui.ServerMenuHolder;
+import cc.avie.bws.gui.ServerStatusLayout;
 import cc.avie.bws.playtime.PlayTimeText;
 import cc.avie.bws.playtime.ServerPlayTime;
 
@@ -36,7 +39,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ServerSelectionList.OnlineServerEntry.class)
-public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry {
+public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry implements ServerStatusLayout {
 	// Vanilla values: space for the server icon, size of the ping icon and the space next to it
 	@Unique
 	private static final int TEXT_OFFSET = 35;
@@ -61,6 +64,14 @@ public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry {
 
 	@Unique
 	private static final int PLAY_TIME_Y = 18;
+
+	// Essential shows the heads of friends at the top, the player count and the play time are below them
+	@Unique
+	private static final int PLAY_TIME_Y_WITH_FRIENDS = 23;
+
+	// The player count is at the top there
+	@Unique
+	private static final int PLAY_TIME_Y_WITHOUT_MENU = 12;
 
 	@Shadow
 	@Final
@@ -104,13 +115,21 @@ public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry {
 	// Keeps the name and the description from running into the player count
 	@Unique
 	private int getLeftTextWidth() {
+		int rightWidth = Math.max(this.bws$getStatusWidth() + PING_ICON_MARGIN + PING_ICON_WIDTH, this.minecraft.font.width(this.playTime));
+		int rightX = this.bws$getStatusRight() - rightWidth;
+		return Math.max(rightX - MARGIN - this.getContentX() - TEXT_OFFSET, this.getContentWidth() / 4);
+	}
+
+	@Override
+	public int bws$getStatusWidth() {
 		boolean incompatible = this.serverData.state() == ServerData.State.INCOMPATIBLE;
 		Component status = incompatible ? this.serverData.version : this.serverData.status;
-		int statusWidth = status == null ? 0 : this.minecraft.font.width(status);
+		return status == null ? 0 : this.minecraft.font.width(status);
+	}
 
-		int rightWidth = Math.max(statusWidth + PING_ICON_MARGIN + PING_ICON_WIDTH, this.minecraft.font.width(this.playTime));
-		int rightX = MenuButton.getX(this) - MARGIN - rightWidth;
-		return Math.max(rightX - MARGIN - this.getContentX() - TEXT_OFFSET, this.getContentWidth() / 4);
+	@Override
+	public int bws$getStatusRight() {
+		return EssentialTabs.hasServerMenu() ? MenuButton.getX(this) - MARGIN : this.getContentRight() - PING_ICON_MARGIN;
 	}
 
 	// Moves the ping icon, the player count and their tooltips next to the menu button
@@ -119,7 +138,7 @@ public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry {
 		at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/screens/multiplayer/ServerSelectionList$OnlineServerEntry;getContentRight()I")
 	)
 	private int moveStatusToMenuButton(int original) {
-		return MenuButton.getX(this) - MARGIN + PING_ICON_MARGIN;
+		return this.bws$getStatusRight() + PING_ICON_MARGIN;
 	}
 
 	@ModifyExpressionValue(
@@ -131,7 +150,11 @@ public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry {
 		)
 	)
 	private int moveStatusToMiddle(int original) {
-		return original + (this.playTime.isEmpty() ? STATUS_OFFSET : STATUS_OFFSET_WITH_PLAY_TIME);
+		if (!EssentialTabs.hasServerMenu()) {
+			return original;
+		}
+		boolean middle = this.playTime.isEmpty() || EssentialServers.hasFriends(this);
+		return original + (middle ? STATUS_OFFSET : STATUS_OFFSET_WITH_PLAY_TIME);
 	}
 
 	// Vanilla only checks the mouse position, but the server could be behind the menu or the pinned entry
@@ -182,7 +205,9 @@ public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry {
 
 	@Unique
 	private List<ServerSelectionList.OnlineServerEntry> getGroup() {
-		return this.getList().bws$getGroup((ServerSelectionList.OnlineServerEntry) (Object) this);
+		ServerSelectionList.OnlineServerEntry self = (ServerSelectionList.OnlineServerEntry) (Object) this;
+		// The servers of Essential have a fixed order, alone in a group there is nowhere to move
+		return EssentialTabs.isCustomTabOpen() ? List.of(self) : this.getList().bws$getGroup(self);
 	}
 
 	@Unique
@@ -192,13 +217,17 @@ public abstract class OnlineServerEntryMixin extends ServerSelectionList.Entry {
 
 	@Inject(method = "extractContent", at = @At("RETURN"))
 	private void drawMenuButton(GuiGraphicsExtractor graphics, boolean hovered, CallbackInfo ci) {
-		MenuButton.draw(graphics, this, hovered);
-		PlayTimeText.drawRightAligned(graphics, this.minecraft.font, this.playTime, MenuButton.getX(this) - MARGIN, this.getContentY() + PLAY_TIME_Y);
+		int playTimeY = PLAY_TIME_Y_WITHOUT_MENU;
+		if (EssentialTabs.hasServerMenu()) {
+			MenuButton.draw(graphics, this, hovered);
+			playTimeY = EssentialServers.hasFriends(this) ? PLAY_TIME_Y_WITH_FRIENDS : PLAY_TIME_Y;
+		}
+		PlayTimeText.drawRightAligned(graphics, this.minecraft.font, this.playTime, this.bws$getStatusRight(), this.getContentY() + playTimeY);
 	}
 
 	@Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
 	private void clickMenuButton(MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
-		if (event.isLeftMouse() && MenuButton.isMouseOver(this, event.x(), event.y())) {
+		if (EssentialTabs.hasServerMenu() && event.isLeftMouse() && MenuButton.isMouseOver(this, event.x(), event.y())) {
 			((ServerMenuHolder) this.screen).bws$openMenu(this);
 			cir.setReturnValue(true);
 		}
