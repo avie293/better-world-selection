@@ -10,6 +10,7 @@ import cc.avie.bws.gui.WorldMenuHolder;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
+import net.minecraft.SharedConstants;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.components.StringWidget;
@@ -35,6 +36,10 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 
 	@Unique
 	private static final int HARDCORE_COLOR = 0xFFFF0000;
+
+	// Same color as the vanilla text for incompatible worlds
+	@Unique
+	private static final int OTHER_VERSION_COLOR = 0xFFFF5555;
 
 	// Space between the world name and the last played date
 	@Unique
@@ -103,7 +108,7 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 
 		// Worlds that can't be played keep the vanilla text, it contains the reason
 		if (!this.summary.isDisabled()) {
-			this.infoText.setMessage(this.getGameModeText());
+			this.infoText.setMessage(this.createInfoText());
 		}
 
 		// Keep the texts on the left from running into the info text
@@ -115,7 +120,11 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 	}
 
 	@Unique
-	private Component getGameModeText() {
+	private Component createInfoText() {
+		// Worlds from another version can still be opened, but they get upgraded or may break
+		if (this.summary.shouldBackup()) {
+			return Component.translatable("selectWorld.incompatible.info", this.summary.getWorldVersionName()).withColor(OTHER_VERSION_COLOR);
+		}
 		if (this.summary.isHardcore()) {
 			return Component.translatable("gameMode.hardcore").withColor(HARDCORE_COLOR);
 		}
@@ -138,6 +147,16 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 			y = this.getContentYMiddle() - text.getHeight() / 2;
 		}
 		original.call(text, x, y);
+	}
+
+	// Vanilla moves the play arrow to the left to make space for a warning icon, but draws no icon for worlds that only need an upgrade
+	@WrapOperation(
+		method = "extractContent",
+		at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/storage/LevelSummary;shouldBackup()Z")
+	)
+	private boolean centerPlayArrow(LevelSummary summary, Operation<Boolean> original) {
+		boolean hasWarningIcon = summary.isDowngrade() || !SharedConstants.getCurrentVersion().stable();
+		return original.call(summary) && hasWarningIcon;
 	}
 
 	@Inject(method = "extractContent", at = @At("TAIL"))
