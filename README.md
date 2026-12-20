@@ -12,7 +12,7 @@ An overhaul of the world and server selection screens.
 
 ***
 
-Better World Selection is a client-side mod for Fabric and Quilt that redesigns Minecraft's world and server selection screens. Both screens share the same layout, use the full width of the window and place all options directly on the entry they belong to. The mod does not need to be installed on the server.
+Better World Selection is a client-side mod for Fabric that redesigns Minecraft's world and server selection screens. Both screens share the same layout, use the full width of the window and place all options directly on the entry they belong to. The mod does not need to be installed on the server.
 
 **Note:** This mod is still in development. Features may change and bugs are to be expected.
 
@@ -24,7 +24,7 @@ The server selection screen also displays the current player count of the last s
 
 ## Installation
 
-Better World Selection requires Minecraft 26.4 and [Fabric API](https://modrinth.com/mod/fabric-api). Download both mods and place them in the `mods` folder of your Fabric or Quilt installation.
+Better World Selection requires Minecraft 26.4 or newer and [Fabric API](https://modrinth.com/mod/fabric-api). Download both mods and place them in the `mods` folder of your Fabric installation.
 
 ## Support
 
