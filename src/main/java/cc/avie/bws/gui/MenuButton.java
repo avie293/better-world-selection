@@ -16,7 +16,7 @@ public final class MenuButton {
 	// Space between the button and the right side of the entry
 	public static final int MARGIN = 6;
 
-	private static final Identifier ICON = Identifier.fromNamespaceAndPath(BetterWorldSelection.MOD_ID, "gui/buttons/3dot.png");
+	private static final Identifier ICON = Identifier.fromNamespaceAndPath(BetterWorldSelection.MOD_ID, "gui/buttons/more_options.png");
 	private static final int ICON_SIZE = 16;
 
 	// Same colors as the frame around the selected entry
