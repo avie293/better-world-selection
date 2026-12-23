@@ -9,6 +9,7 @@ import cc.avie.bws.group.EntryGroup;
 import cc.avie.bws.group.GroupedServer;
 import cc.avie.bws.gui.AddServerEntry;
 import cc.avie.bws.gui.GroupHeader;
+import cc.avie.bws.gui.StickyHeader;
 import cc.avie.bws.gui.GroupedServerList;
 import cc.avie.bws.gui.ServerGroupHeader;
 import cc.avie.bws.gui.ServerMenuHolder;
@@ -148,7 +149,7 @@ public abstract class ServerSelectionListMixin extends ObjectSelectionList<Serve
 		this.setScrollAmount(scrollAmount);
 	}
 
-	// Cuts off the servers below the pinned entry, so they don't show up behind it
+	// Cuts off the servers below the pinned entry and the title of their group, so they don't show up behind them
 	@Override
 	protected void extractListItems(GuiGraphicsExtractor graphics) {
 		AddServerEntry pinned = this.getPinnedEntry();
@@ -160,9 +161,11 @@ public abstract class ServerSelectionListMixin extends ObjectSelectionList<Serve
 		this.extractItem(graphics, pinned);
 
 		int top = pinned.getY() + pinned.getHeight();
-		graphics.enableScissor(this.getX(), top, this.getRight(), this.getBottom());
+		StickyHeader sticky = StickyHeader.find(this.children(), top);
+		int visibleTop = sticky == null ? top : sticky.bottom();
+		graphics.enableScissor(this.getX(), visibleTop, this.getRight(), this.getBottom());
 		for (ServerSelectionList.Entry entry : this.children()) {
-			if (entry != pinned && entry.getY() + entry.getHeight() > top && entry.getY() < this.getBottom()) {
+			if (entry != pinned && entry.getY() + entry.getHeight() > visibleTop && entry.getY() < this.getBottom()) {
 				if (entry instanceof GroupHeader) {
 					// Without the frame of a hovered or selected server
 					entry.extractContent(graphics, false);
@@ -172,9 +175,25 @@ public abstract class ServerSelectionListMixin extends ObjectSelectionList<Serve
 			}
 		}
 		graphics.disableScissor();
+
+		if (sticky != null) {
+			graphics.enableScissor(this.getX(), top, this.getRight(), visibleTop);
+			sticky.header().extractAt(graphics, sticky.y());
+			graphics.disableScissor();
+		}
 	}
 
-	// Vanilla only scrolls the selected server to the top of the list, where the pinned entry covers it
+	@Override
+	public boolean bws$isOverStickyHeader(double mouseY) {
+		AddServerEntry pinned = this.getPinnedEntry();
+		if (pinned == null) {
+			return false;
+		}
+		int top = pinned.getY() + pinned.getHeight();
+		return mouseY >= top && mouseY < StickyHeader.visibleTop(this.children(), top);
+	}
+
+	// Vanilla only scrolls the selected server to the top of the list, where the pinned entry and the title cover it
 	@Inject(method = "setSelected(Lnet/minecraft/client/gui/screens/multiplayer/ServerSelectionList$Entry;)V", at = @At("TAIL"))
 	private void scrollBelowPinnedEntry(ServerSelectionList.Entry entry, CallbackInfo ci) {
 		AddServerEntry pinned = this.getPinnedEntry();
@@ -185,7 +204,8 @@ public abstract class ServerSelectionListMixin extends ObjectSelectionList<Serve
 
 	@Unique
 	private void scrollBelow(AddServerEntry pinned, ServerSelectionList.Entry entry) {
-		int covered = pinned.getY() + pinned.getHeight() - entry.getY();
+		// Room for the title of the group as well
+		int covered = pinned.getY() + pinned.getHeight() + GroupHeader.HEIGHT - entry.getY();
 		if (covered > 0) {
 			this.setScrollAmount(this.scrollAmount() - covered);
 		}

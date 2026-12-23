@@ -17,7 +17,12 @@ public class WorldGroupHeader extends WorldSelectionList.Entry implements GroupH
 
 	@Override
 	public void extractContent(GuiGraphicsExtractor graphics, boolean hovered) {
-		GroupHeader.draw(graphics, this.font, this, this.label);
+		this.extractAt(graphics, this.getY());
+	}
+
+	@Override
+	public void extractAt(GuiGraphicsExtractor graphics, int y) {
+		GroupHeader.draw(graphics, this.font, this, this.label, y);
 	}
 
 	@Override

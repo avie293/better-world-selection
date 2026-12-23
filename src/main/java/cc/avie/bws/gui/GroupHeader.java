@@ -16,9 +16,14 @@ public interface GroupHeader {
 	// Space between the text and the line
 	int LINE_GAP = 6;
 
-	static void draw(GuiGraphicsExtractor graphics, Font font, ObjectSelectionList.Entry<?> entry, Component label) {
+	/**
+	 * Draws the title at another height, used to keep it below the pinned entry.
+	 */
+	void extractAt(GuiGraphicsExtractor graphics, int y);
+
+	static void draw(GuiGraphicsExtractor graphics, Font font, ObjectSelectionList.Entry<?> entry, Component label, int y) {
 		int x = entry.getContentX();
-		int middle = entry.getY() + entry.getHeight() / 2;
+		int middle = y + entry.getHeight() / 2;
 		graphics.text(font, label, x, middle - font.lineHeight / 2, TEXT_COLOR);
 		graphics.fill(x + font.width(label) + LINE_GAP, middle, entry.getContentRight(), middle + 1, LINE_COLOR);
 	}
