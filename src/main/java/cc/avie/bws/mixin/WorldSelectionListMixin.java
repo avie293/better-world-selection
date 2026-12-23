@@ -6,6 +6,7 @@ import java.util.function.Consumer;
 import cc.avie.bws.group.EntryGroup;
 import cc.avie.bws.gui.CreateWorldEntry;
 import cc.avie.bws.gui.GroupHeader;
+import cc.avie.bws.gui.SmoothScroll;
 import cc.avie.bws.gui.StickyHeader;
 import cc.avie.bws.gui.GroupedList;
 import cc.avie.bws.gui.WorldGroupHeader;
@@ -99,9 +100,23 @@ public abstract class WorldSelectionListMixin extends ObjectSelectionList<WorldS
 		}
 	}
 
+	@Unique
+	private final SmoothScroll smoothScroll = new SmoothScroll();
+
+	@Override
+	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+		if (!this.isVisible() || !this.scrollable()) {
+			return false;
+		}
+		this.smoothScroll.scroll(this, -scrollY * this.scrollRate());
+		return true;
+	}
+
 	// Cuts off the worlds below the pinned entry and the title of their group, so they don't show up behind them
 	@Override
 	protected void extractListItems(GuiGraphicsExtractor graphics) {
+		this.smoothScroll.tick(this);
+
 		CreateWorldEntry pinned = this.getPinnedEntry();
 		if (pinned == null) {
 			super.extractListItems(graphics);
