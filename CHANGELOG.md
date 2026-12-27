@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+## 1.1.1+26.4 - 2026-12-27
+
+|         | Fabric |
+|---------|--------|
+| 26.4.1  | Yes    |
+| 26.4    | Yes    |
+
+### Fixed
+- Fixed experimental features being turned off for a world when their data pack was removed in "Data Packs"
+- Fixed the texts of worlds overlapping or being cut off too early after resizing the window
+- Fixed the title of the last group staying above the LAN worlds while scrolling past them
+- Fixed the server list scrolling too far when selecting a LAN world below the "Add Server" entry
+
 ## 1.1.0+26.4 - 2026-12-23
 
 |         | Fabric |

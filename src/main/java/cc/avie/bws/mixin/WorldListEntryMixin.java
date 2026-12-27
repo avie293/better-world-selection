@@ -107,6 +107,11 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 			this.infoText.setMessage(this.createInfoText());
 		}
 
+	}
+
+	// Every frame, the list keeps its worlds when the window is resized
+	@Inject(method = "extractContent", at = @At("HEAD"))
+	private void updateTextWidths(GuiGraphicsExtractor graphics, boolean hovered, CallbackInfo ci) {
 		// Keep the texts on the left from running into the info text
 		int rowWidth = this.list.getRowWidth();
 		this.infoText.setMaxWidth(rowWidth / 3);

@@ -219,8 +219,9 @@ public abstract class ServerSelectionListMixin extends ObjectSelectionList<Serve
 
 	@Unique
 	private void scrollBelow(AddServerEntry pinned, ServerSelectionList.Entry entry) {
-		// Room for the title of the group as well
-		int covered = pinned.getY() + pinned.getHeight() + GroupHeader.HEIGHT - entry.getY();
+		// Room for the title of its group as well
+		int title = StickyHeader.isInGroup(this.children(), entry) ? GroupHeader.HEIGHT : 0;
+		int covered = pinned.getY() + pinned.getHeight() + title - entry.getY();
 		if (covered > 0) {
 			this.setScrollAmount(this.scrollAmount() - covered);
 		}

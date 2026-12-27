@@ -82,7 +82,10 @@ public final class WorldDataPacks {
 			return;
 		}
 
-		WorldDataConfiguration changed = new WorldDataConfiguration(new DataPackConfig(enabled, disabled), packs.getRequestedFeatureFlags());
+		// Features stay enabled, even if their pack was removed. Vanilla enables the pack again when loading the world, and
+		// turning a feature off could remove its blocks and items from the world.
+		FeatureFlagSet features = saved.enabledFeatures().join(packs.getRequestedFeatureFlags());
+		WorldDataConfiguration changed = new WorldDataConfiguration(new DataPackConfig(enabled, disabled), features);
 		try {
 			((LevelStorageAccessInvoker) access).bws$modifyLevelData(data -> {
 				// Not written if only the default features are enabled, the old value would stay
