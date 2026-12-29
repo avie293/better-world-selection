@@ -4,6 +4,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
@@ -23,6 +24,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.screens.worldselection.WorldSelectionList;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Util;
 import net.minecraft.world.level.storage.LevelSummary;
@@ -88,6 +90,10 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 	@Unique
 	private CompletableFuture<String> playTime;
 
+	// Null if the info text is not the game mode
+	@Unique
+	private List<Component> gameModeTooltip;
+
 	@Shadow
 	private int getTextX() {
 		throw new AssertionError();
@@ -105,8 +111,11 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 		// Worlds that can't be played keep the vanilla text, it contains the reason
 		if (!this.summary.isDisabled() && !EntryGroup.isBroken(this.summary)) {
 			this.infoText.setMessage(this.createInfoText());
+			// Worlds from another version show their version instead
+			if (!this.summary.shouldBackup()) {
+				this.gameModeTooltip = this.createGameModeTooltip();
+			}
 		}
-
 	}
 
 	// Every frame, the list keeps its worlds when the window is resized
@@ -142,6 +151,33 @@ public abstract class WorldListEntryMixin extends WorldSelectionList.Entry {
 			return Component.translatable("gameMode.hardcore").withColor(HARDCORE_COLOR);
 		}
 		return this.summary.getGameMode().getLongDisplayName().copy().withColor(TEXT_COLOR);
+	}
+
+	@Unique
+	private List<Component> createGameModeTooltip() {
+		Component gameMode = this.summary.isHardcore()
+				? Component.translatable("selectWorld.gameMode.hardcore")
+				: this.summary.getGameMode().getShortDisplayName();
+		return List.of(
+				CommonComponents.optionNameValue(Component.translatable("selectWorld.gameMode"), gameMode),
+				CommonComponents.optionStatus(Component.translatable("selectWorld.commands"), this.summary.hasCommands()),
+				// The vanilla text already ends with a colon
+				Component.translatable("selectWorld.version").append(" ").append(this.summary.getWorldVersionName())
+		);
+	}
+
+	@Inject(method = "extractContent", at = @At("RETURN"))
+	private void showGameModeTooltip(GuiGraphicsExtractor graphics, boolean hovered, CallbackInfo ci) {
+		if (!hovered || this.gameModeTooltip == null) {
+			return;
+		}
+		int mouseX = graphics.mouseX();
+		int mouseY = graphics.mouseY();
+		int x = this.infoText.getX();
+		int y = this.infoText.getY();
+		if (mouseX >= x && mouseX < x + this.infoText.getWidth() && mouseY >= y && mouseY < y + this.infoText.getHeight()) {
+			graphics.setComponentTooltipForNextFrame(this.minecraft.font, this.gameModeTooltip, mouseX, mouseY);
+		}
 	}
 
 	@WrapOperation(

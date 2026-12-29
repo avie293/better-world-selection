@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Added
+- Added a tooltip to the game mode of a world, it shows the game mode, if commands are on or off and the version
+
 ### Fixed
 - Fixed the description of a server being wrapped and cut off in the preview of the "Direct Connection" screen
 
