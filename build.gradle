@@ -12,6 +12,13 @@ dependencies {
 	implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
 
+loom {
+	runs.configureEach {
+		// Other running Minecraft instances lock the natives in the shared temp folder
+		property "org.lwjgl.system.SharedLibraryExtractPath", file(".gradle/lwjgl").absolutePath
+	}
+}
+
 processResources {
 	def version = project.version
 	inputs.property "version", version
