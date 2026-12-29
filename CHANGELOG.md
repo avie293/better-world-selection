@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Fixed the description of a server being wrapped and cut off in the preview of the "Direct Connection" screen
+
 ## 1.1.1+26.4 - 2026-12-27
 
 |         | Fabric |

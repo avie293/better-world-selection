@@ -23,8 +23,8 @@ import net.minecraft.util.FormattedCharSequence;
  * Shows the server of an entered address like in the server list, but without a name.
  */
 public class ServerPreview {
-	// Same size as a server in the vanilla list
-	private static final int WIDTH = 305;
+	// Same size as a server in the vanilla list, gets wider if the description does not fit next to the player count
+	private static final int MIN_WIDTH = 305;
 	private static final int HEIGHT = 36;
 
 	private static final int SCREEN_MARGIN = 10;
@@ -34,6 +34,9 @@ public class ServerPreview {
 	private static final int STATUS_MARGIN = 6;
 	private static final int STATUS_GAP = 5;
 	private static final int MAX_LINES = 2;
+
+	// Space for the description in the vanilla list, servers center their text with spaces for this width
+	private static final int MAX_DESCRIPTION_WIDTH = 267;
 
 	// Position of the player count, with and without the play time below it
 	private static final int STATUS_Y = 12;
@@ -118,7 +121,7 @@ public class ServerPreview {
 			return;
 		}
 
-		int width = Math.min(WIDTH, screenWidth - SCREEN_MARGIN * 2);
+		int width = Math.min(this.getPreferredWidth(server), screenWidth - SCREEN_MARGIN * 2);
 		int x = (screenWidth - width) / 2;
 		graphics.fill(x, y, x + width, y + HEIGHT, BACKGROUND_COLOR);
 		graphics.outline(x, y, width, HEIGHT, BORDER_COLOR);
@@ -130,6 +133,23 @@ public class ServerPreview {
 
 		int statusX = this.drawStatus(graphics, server, x + width - STATUS_MARGIN, contentY);
 		this.drawDescription(graphics, server, contentX + TEXT_OFFSET, statusX - STATUS_MARGIN, contentY);
+	}
+
+	private int getPreferredWidth(ServerData server) {
+		Font font = this.minecraft.font;
+		int descriptionWidth = 0;
+		for (FormattedCharSequence line : font.split(getDescription(server), MAX_DESCRIPTION_WIDTH)) {
+			descriptionWidth = Math.max(descriptionWidth, font.width(line));
+		}
+
+		Component status = ServerPing.getStatus(server);
+		int statusWidth = (status == null ? 0 : font.width(status)) + STATUS_GAP + ServerPing.ICON_WIDTH;
+		int rightWidth = Math.max(statusWidth, font.width(this.playTime));
+		return Math.max(MIN_WIDTH, PADDING + TEXT_OFFSET + descriptionWidth + STATUS_MARGIN + rightWidth + STATUS_MARGIN);
+	}
+
+	private static Component getDescription(ServerData server) {
+		return server.motd == null ? PINGING : server.motd;
 	}
 
 	// Returns where the status starts
@@ -162,8 +182,7 @@ public class ServerPreview {
 
 	private void drawDescription(GuiGraphicsExtractor graphics, ServerData server, int x, int right, int contentY) {
 		Font font = this.minecraft.font;
-		Component description = server.motd == null ? PINGING : server.motd;
-		List<FormattedCharSequence> lines = font.split(description, Math.max(right - x, 1));
+		List<FormattedCharSequence> lines = font.split(getDescription(server), Math.max(right - x, 1));
 		int count = Math.min(lines.size(), MAX_LINES);
 
 		int y = contentY + (SERVER_ICON_SIZE - count * font.lineHeight) / 2;
