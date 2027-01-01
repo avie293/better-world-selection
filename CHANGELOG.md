@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+## 1.1.3+26.4 - 2027-01-01
+
+|         | Fabric |
+|---------|--------|
+| 26.4.1  | Yes    |
+| 26.4    | Yes    |
+
+### Fixed
+- Fixed a crash when opening the server list or the "Direct Connection" screen together with other mods like Mod Menu
+
+## 1.1.2+26.4 - 2026-12-29
+
+|         | Fabric |
+|---------|--------|
+| 26.4.1  | Yes    |
+| 26.4    | Yes    |
+
 ### Added
 - Added a tooltip to the game mode of a world, it shows the game mode, if commands are on or off and the version
 

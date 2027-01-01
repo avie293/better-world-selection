@@ -1,6 +1,8 @@
 package cc.avie.bws.gui;
 
 import java.net.UnknownHostException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import net.minecraft.SharedConstants;
 import net.minecraft.client.Minecraft;
@@ -25,7 +27,18 @@ final class ServerPing {
 	private static final int INCOMPATIBLE_COLOR = 0xFFFF5555;
 	private static final int ERROR_COLOR = 0xFFFF0000;
 
+	// Not the pool of Minecraft: threads in there can have the wrong class loader, for example if the HTTP client of Mod Menu
+	// started them. Looking up an address on such a thread crashes the game.
+	private static final ExecutorService THREAD_POOL = Executors.newCachedThreadPool(ServerPing::createThread);
+
 	private ServerPing() {
+	}
+
+	private static Thread createThread(Runnable task) {
+		Thread thread = new Thread(task, "Better World Selection Server Ping");
+		thread.setDaemon(true);
+		thread.setContextClassLoader(ServerPing.class.getClassLoader());
+		return thread;
 	}
 
 	/**
@@ -39,7 +52,7 @@ final class ServerPing {
 		ServerData server = new ServerData("", address, ServerData.Type.OTHER);
 		server.setState(ServerData.State.PINGING);
 		// Looking up the address can take a while
-		Util.nonCriticalIoPool().execute(() -> ping(minecraft, pinger, server));
+		THREAD_POOL.execute(() -> ping(minecraft, pinger, server));
 		return server;
 	}
 
